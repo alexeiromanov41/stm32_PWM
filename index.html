@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STM32 · Таймеры и ШИМ</title>
+<style>
+  :root{
+    --bg:#080b12;
+    --card:rgba(255,255,255,.035);
+    --border:rgba(255,255,255,.08);
+    --muted:#8b9bb4;
+    --red:#ff3b3b;
+    --cyan:#22d3ee;
+    --amber:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(900px 500px at 50% -10%, rgba(255,59,59,.10), transparent 60%),
+      radial-gradient(700px 400px at 90% 5%, rgba(34,211,238,.07), transparent 60%),
+      var(--bg);
+    color:#e6edf6;
+    min-height:100vh;
+    padding:28px 16px 60px;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  .head{margin-bottom:26px}
+  .badge{
+    display:inline-block;
+    font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:#ff8a8a;
+    border:1px solid rgba(255,59,59,.35);
+    background:rgba(255,59,59,.08);
+    padding:5px 12px;border-radius:999px;margin-bottom:14px;
+  }
+  h1{
+    margin:0 0 10px;
+    font-size:clamp(22px,4vw,38px);
+    line-height:1.15;font-weight:700;
+    letter-spacing:-.02em;
+  }
+  h1 span{
+    background:linear-gradient(90deg,#ff5b5b,#ffb15b);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{margin:0;color:var(--muted);font-size:15px;max-width:680px;line-height:1.55}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:22px;
+    margin-bottom:22px;
+    backdrop-filter:blur(8px);
+  }
+  .card h2{
+    margin:0 0 4px;font-size:15px;font-weight:600;
+    letter-spacing:.04em;text-transform:uppercase;color:#b9c7db;
+  }
+  .card .hint{font-size:13px;color:var(--muted);margin:0 0 18px}
+
+  .canvas-wrap{
+    position:relative;
+    border-radius:14px;
+    overflow:hidden;
+    background:
+      radial-gradient(600px 200px at 50% 100%, rgba(255,59,59,.07), transparent 70%),
+      #070a11;
+    border:1px solid rgba(255,255,255,.06);
+  }
+  canvas{display:block;width:100%;height:320px}
+  @media (max-width:640px){ canvas{height:290px} }
+  @media (max-width:420px){ canvas{height:260px} }
+  @media (max-width:340px){ canvas{height:240px} }
+
+  .controls{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+    margin-top:22px;
+  }
+  .ctrl{min-width:0}
+  .ctrl-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+  .ctrl-label{font-size:13px;color:#c3cfe0;font-weight:500}
+  .ctrl-input{display:flex;align-items:center;gap:6px}
+  .unit{font-size:12px;color:var(--muted)}
+
+  input[type="number"], select{
+    width:120px;
+    background:#0f1725;
+    border:1px solid var(--border);
+    border-radius:9px;
+    color:#fff;
+    padding:7px 9px;
+    font-size:14px;
+    font-variant-numeric:tabular-nums;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  select{width:140px;cursor:pointer}
+  input[type="number"]:focus, select:focus{
+    border-color:rgba(255,59,59,.7);
+    box-shadow:0 0 0 3px rgba(255,59,59,.14);
+  }
+  input[type="number"].invalid{
+    border-color:#ff3b3b;
+    box-shadow:0 0 0 3px rgba(255,59,59,.25);
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type="number"]{-moz-appearance:textfield}
+
+  input[type="range"]{
+    --p:50%;
+    -webkit-appearance:none;
+    appearance:none;
+    width:100%;
+    height:6px;
+    border-radius:3px;
+    background:linear-gradient(90deg,#ff3b3b 0%,#ff3b3b var(--p),#223049 var(--p),#223049 100%);
+    outline:none;
+    cursor:pointer;
+    margin:10px 0 0;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:18px;height:18px;border-radius:50%;
+    background:#fff;
+    border:2px solid var(--red);
+    box-shadow:0 0 12px rgba(255,59,59,.75);
+    transition:transform .12s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+  input[type="range"]::-moz-range-thumb{
+    width:16px;height:16px;border-radius:50%;
+    background:#fff;border:2px solid var(--red);
+    box-shadow:0 0 12px rgba(255,59,59,.75);
+  }
+  input[type="range"]::-moz-range-track{background:transparent}
+
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .preset-btn{
+    background:#0f1725;
+    border:1px solid var(--border);
+    color:#c3cfe0;
+    border-radius:8px;
+    padding:5px 10px;
+    font-size:11.5px;
+    cursor:pointer;
+    transition:all .15s;
+  }
+  .preset-btn:hover{border-color:rgba(255,59,59,.5);color:#fff;background:rgba(255,59,59,.1)}
+  .apply-btn{
+    background:rgba(34,211,238,.14);
+    border:1px solid rgba(34,211,238,.45);
+    color:#5ee7f5;
+    border-radius:10px;
+    padding:11px 20px;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    transition:all .15s;
+    width:100%;
+    margin-top:10px;
+  }
+  .apply-btn:hover{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.7);color:#fff}
+  .apply-btn:disabled{opacity:.4;cursor:not-allowed}
+
+  .results{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+    gap:12px;
+  }
+  .result{
+    background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:12px;
+    padding:13px 15px;
+    transition:border-color .2s, background .2s;
+    min-width:0;
+  }
+  .result:hover{border-color:rgba(255,59,59,.35);background:rgba(255,59,59,.05)}
+  .result .label{
+    font-size:11px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.06em;
+  }
+  .result .value{
+    margin-top:6px;
+    font-size:19px;font-weight:650;
+    font-variant-numeric:tabular-nums;
+    color:#fff;
+  }
+  .result.accent .value{color:#ff7a7a}
+  .result.cyan .value{color:#5ee7f5}
+  .result.amber .value{color:#fbbf24}
+  .result.green .value{color:#4ade80}
+
+  .formulas{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:12px;
+  }
+  .formula{
+    background:rgba(255,255,255,.03);
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:12px;
+    padding:14px 16px;
+  }
+  .formula code{
+    display:block;
+    font-family:ui-monospace,"SF Mono",Consolas,monospace;
+    font-size:14px;
+    color:#ffb3b3;
+    margin-bottom:7px;
+    line-height:1.5;
+  }
+  .formula span{font-size:12.5px;color:var(--muted);line-height:1.55}
+
+  .mode-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:12px;
+    margin-top:4px;
+  }
+  .mode-item{
+    background:rgba(255,255,255,.03);
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:10px;
+    padding:12px 14px;
+  }
+  .mode-item b{display:block;color:#e6edf6;font-size:13px;margin-bottom:4px}
+  .mode-item span{font-size:12.5px;color:var(--muted);line-height:1.5}
+  .mode-item canvas{width:100%;height:70px;margin-top:8px;display:block;border-radius:6px;background:#070a11}
+
+  .reg-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12.5px;
+  }
+  .reg-table th{
+    text-align:left;
+    color:#b9c7db;
+    font-weight:600;
+    padding:8px 10px;
+    border-bottom:1px solid var(--border);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+  }
+  .reg-table td{
+    padding:8px 10px;
+    border-bottom:1px solid rgba(255,255,255,.05);
+    color:#c3cfe0;
+    vertical-align:top;
+  }
+  .reg-table tr:last-child td{border-bottom:none}
+  .reg-table code{
+    color:#ffb3b3;
+    font-family:ui-monospace,Consolas,monospace;
+    font-size:12px;
+  }
+
+  .event-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12.5px;
+  }
+  .event-table th{
+    text-align:left;
+    color:#b9c7db;
+    font-weight:600;
+    padding:8px 10px;
+    border-bottom:1px solid var(--border);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+  }
+  .event-table td{
+    padding:8px 10px;
+    border-bottom:1px solid rgba(255,255,255,.05);
+    color:#c3cfe0;
+    vertical-align:top;
+  }
+  .event-table tr:last-child td{border-bottom:none}
+  .event-table code{
+    color:#ffb3b3;
+    font-family:ui-monospace,Consolas,monospace;
+    font-size:12px;
+    display:block;
+    margin-bottom:3px;
+  }
+
+  .error-box{
+    background:rgba(255,59,59,.12);
+    border:1px solid rgba(255,59,59,.4);
+    border-radius:10px;
+    padding:12px 15px;
+    margin-bottom:16px;
+    color:#ff9a9a;
+    font-size:13px;
+    display:none;
+  }
+  .error-box.show{display:block}
+
+  .info-note{
+    font-size:12.5px;
+    color:var(--muted);
+    line-height:1.55;
+    margin-top:14px;
+  }
+
+  footer{
+    text-align:center;color:#4a586c;font-size:12.5px;
+    margin-top:34px;line-height:1.7;
+  }
+
+  @media (max-width: 520px){
+    body{padding:20px 12px 44px}
+    .card{padding:18px;border-radius:14px}
+    .controls{grid-template-columns:1fr;gap:18px}
+    .results{grid-template-columns:repeat(2,1fr)}
+    .formulas{grid-template-columns:1fr}
+    h1{font-size:24px}
+    .sub{font-size:14px}
+    input[type="number"]{width:100px}
+    select{width:120px}
+    .reg-table,.event-table{font-size:11.5px}
+    .reg-table th,.reg-table td,.event-table th,.event-table td{padding:6px 8px}
+  }
+  @media (max-width: 360px){
+    body{padding:14px 8px 36px}
+    .card{padding:14px;margin-bottom:16px}
+    .results{grid-template-columns:1fr;gap:8px}
+    .result{padding:11px 13px}
+    .result .value{font-size:17px}
+    .result .label{font-size:10px}
+    h1{font-size:21px}
+    .badge{font-size:10px;padding:4px 10px;margin-bottom:10px}
+    .sub{font-size:13px}
+    .card h2{font-size:13px}
+    .card .hint{font-size:12px;margin-bottom:14px}
+    .ctrl-label{font-size:12px}
+    .ctrl-top{flex-wrap:wrap}
+    input[type="number"]{width:86px;font-size:13px;padding:6px 8px}
+    select{width:100px;font-size:12px;padding:6px 7px}
+    .unit{font-size:11px}
+    .formula{padding:12px 13px}
+    .formula code{font-size:12.5px}
+    .formula span{font-size:12px}
+    .preset-btn{font-size:10.5px;padding:4px 8px}
+    .mode-grid{grid-template-columns:1fr}
+  }
+  @media (max-width: 320px){
+    body{padding:12px 6px 30px}
+    .card{padding:12px}
+    h1{font-size:19px}
+    input[type="number"]{width:78px}
+    select{width:90px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="head">
+    <div class="badge">STM32 · TIM · PWM</div>
+    <h1>Таймеры и <span>широтно-импульсная модуляция</span></h1>
+    <p class="sub">
+      Таймер STM32 считает от 0 до ARR, сравнивает счётчик с CCRx и формирует ШИМ.
+      Предделитель PSC задаёт частоту счёта, ARR — период, CCRx — коэффициент заполнения.
+      Выберите серию МК и таймер — от этого зависит разрядность (16/32 бит) и набор регистров.
+    </p>
+  </header>
+
+  <!-- ВЫБОР СЕРИИ И ТАЙМЕРА -->
+  <section class="card">
+    <h2>Серия МК и таймер</h2>
+    <p class="hint">От выбранного таймера зависит разрядность, максимальное значение ARR и набор регистров.</p>
+    <div class="controls" style="margin-top:0">
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Серия</span>
+          <div class="ctrl-input">
+            <select id="seriesSel">
+              <option value="F1">STM32F1</option>
+              <option value="F4" selected>STM32F4</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Таймер</span>
+          <div class="ctrl-input">
+            <select id="timerSel"></select>
+          </div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Разрядность</span>
+          <div class="ctrl-input">
+            <span id="timerBits" style="font-size:15px;font-weight:600;color:#e6edf6">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ОБРАТНЫЙ РАСЧЁТ -->
+  <section class="card">
+    <h2>Обратный расчёт — подбор настроек по желаемой частоте</h2>
+    <p class="hint">Введите желаемую f<sub>PWM</sub> и коэффициент заполнения D — калькулятор подберёт PSC, ARR и CCR1 с максимальной точностью и разрешением.</p>
+
+    <div class="controls" style="margin-top:0">
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Желаемая f<sub>PWM</sub></span>
+          <div class="ctrl-input">
+            <input type="number" id="revFpwmNum" value="1000" min="0.001" max="100000000" step="1">
+            <span class="unit">Гц</span>
+          </div>
+        </div>
+        <input type="range" id="revFpwmRange" min="0" max="1000" step="1" value="500">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Желаемый коэффициент заполнения D</span>
+          <div class="ctrl-input">
+            <input type="number" id="revDNum" value="50" min="0" max="100" step="0.1">
+            <span class="unit">%</span>
+          </div>
+        </div>
+        <input type="range" id="revDRange" min="0" max="100" step="0.1" value="50">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Действие</span>
+          <div class="ctrl-input">
+            <span style="font-size:12px;color:var(--muted)">→ на осциллограмму</span>
+          </div>
+        </div>
+        <button class="apply-btn" id="revApply">Применить настройки</button>
+      </div>
+    </div>
+
+    <div class="error-box" id="revError" style="margin-top:16px"></div>
+
+    <div class="results" style="margin-top:16px">
+      <div class="result">
+        <div class="label">PSC</div>
+        <div class="value" id="revPsc">—</div>
+      </div>
+      <div class="result">
+        <div class="label">ARR</div>
+        <div class="value" id="revArr">—</div>
+      </div>
+      <div class="result accent">
+        <div class="label">CCR1</div>
+        <div class="value" id="revCcr">—</div>
+      </div>
+      <div class="result cyan">
+        <div class="label">Факт. f<sub>PWM</sub></div>
+        <div class="value" id="revFpwmActual">—</div>
+      </div>
+      <div class="result green">
+        <div class="label">Погрешность</div>
+        <div class="value" id="revErr">—</div>
+      </div>
+      <div class="result amber">
+        <div class="label">Разрешение</div>
+        <div class="value" id="revRes">—</div>
+      </div>
+    </div>
+    <p class="info-note">
+      Обычные настройки: режим <b style="color:#e6edf6">PWM mode 1</b>, направление счёта — вверх (edge-aligned).
+      Если точное совпадение недостижимо, выбирается ближайшее значение с максимальным разрешением.
+    </p>
+  </section>
+
+  <!-- ВИЗУАЛИЗАЦИЯ -->
+  <section class="card">
+    <h2>Осциллограмма таймера</h2>
+    <p class="hint">Красная линия — выход OCx, голубой пунктир — уровень CCRx, янтарный пунктир — ARR (вершина счёта).</p>
+
+    <div class="canvas-wrap">
+      <canvas id="wave"></canvas>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">f<sub>TIM</sub> (частота таймера)</span>
+          <div class="ctrl-input">
+            <input type="number" id="ftimNum" value="84000000" min="100000" max="200000000" step="1000">
+            <span class="unit">Гц</span>
+          </div>
+        </div>
+        <input type="range" id="ftimRange" min="0" max="1000" step="1" value="541">
+        <div class="presets">
+          <button class="preset-btn" data-ftim="72000000">F1 · 72 МГц</button>
+          <button class="preset-btn" data-ftim="168000000">F4 · 168 МГц</button>
+          <button class="preset-btn" data-ftim="84000000">F4 APB1 · 84 МГц</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">PSC (предделитель)</span>
+          <div class="ctrl-input">
+            <input type="number" id="pscNum" value="0" min="0" max="65535" step="1">
+          </div>
+        </div>
+        <input type="range" id="pscRange" min="0" max="65535" step="1" value="0">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">ARR (автоперезагрузка)</span>
+          <div class="ctrl-input">
+            <input type="number" id="arrNum" value="999" min="1" max="65535" step="1">
+          </div>
+        </div>
+        <input type="range" id="arrRange" min="1" max="65535" step="1" value="999">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">CCR1 (сравнение)</span>
+          <div class="ctrl-input">
+            <input type="number" id="ccrNum" value="500" min="0" max="65535" step="1">
+          </div>
+        </div>
+        <input type="range" id="ccrRange" min="0" max="65535" step="1" value="500">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Режим ШИМ</span>
+          <div class="ctrl-input">
+            <select id="pwmMode">
+              <option value="1">PWM mode 1</option>
+              <option value="2">PWM mode 2</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top">
+          <span class="ctrl-label">Счёт</span>
+          <div class="ctrl-input">
+            <select id="countDir">
+              <option value="up">Вверх (edge-aligned)</option>
+              <option value="down">Вниз (edge-aligned)</option>
+              <option value="center">Центр (center-aligned)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- КАЛЬКУЛЯТОР (ПРЯМОЙ) -->
+  <section class="card">
+    <h2>Калькулятор параметров</h2>
+    <div class="error-box" id="errorBox"></div>
+    <div class="results">
+      <div class="result">
+        <div class="label">f<sub>PWM</sub></div>
+        <div class="value" id="rFpwm">—</div>
+      </div>
+      <div class="result">
+        <div class="label">Период T</div>
+        <div class="value" id="rPeriod">—</div>
+      </div>
+      <div class="result accent">
+        <div class="label">Длительность импульса</div>
+        <div class="value" id="rTon">—</div>
+      </div>
+      <div class="result cyan">
+        <div class="label">Коэффициент заполнения D</div>
+        <div class="value" id="rDuty">—</div>
+      </div>
+      <div class="result">
+        <div class="label">Разрешение (шагов)</div>
+        <div class="value" id="rResSteps">—</div>
+      </div>
+      <div class="result amber">
+        <div class="label">Разрешение (бит)</div>
+        <div class="value" id="rResBits">—</div>
+      </div>
+      <div class="result">
+        <div class="label">f<sub>UEV</sub> (update)</div>
+        <div class="value" id="rUev">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ФОРМУЛЫ -->
+  <section class="card">
+    <h2>Формулы и зависимости</h2>
+    <p class="hint">Все выражения записаны с явными скобками. Используется коэффициент заполнения D, а не скважность.</p>
+
+    <div class="formulas">
+      <div class="formula">
+        <code>f<sub>PWM</sub> = f<sub>TIM</sub> / ((PSC + 1) · (ARR + 1))</code>
+        <span>Частота ШИМ. Для center-aligned: f<sub>PWM</sub> = f<sub>TIM</sub> / (2 · (PSC + 1) · (ARR + 1)).</span>
+      </div>
+      <div class="formula">
+        <code>ARR = (f<sub>TIM</sub> / (f<sub>PWM</sub> · (PSC + 1))) − 1</code>
+        <span>Автоперезагрузка под нужную частоту. Должна укладываться в 0…65535 (16 бит) или 0…2³²−1 (32 бита).</span>
+      </div>
+      <div class="formula">
+        <code>PSC = (f<sub>TIM</sub> / (f<sub>PWM</sub> · (ARR + 1))) − 1</code>
+        <span>Предделитель под нужную частоту при выбранном ARR.</span>
+      </div>
+      <div class="formula">
+        <code>D = (CCR1 / (ARR + 1)) · 100%</code>
+        <span>Коэффициент заполнения. CCR1 сравнивается с (ARR + 1), поэтому в знаменателе именно ARR + 1.</span>
+      </div>
+      <div class="formula">
+        <code>CCR1 = (D / 100) · (ARR + 1)</code>
+        <span>Значение сравнения под заданный коэффициент заполнения. При D = 0% CCR1 = 0, при D = 100% CCR1 = ARR + 1.</span>
+      </div>
+      <div class="formula">
+        <code>t<sub>импульса</sub> = (CCR1 · (PSC + 1)) / f<sub>TIM</sub></code>
+        <span>Время, в течение которого выход активен. Один тик счётчика длится (PSC + 1) / f<sub>TIM</sub>.</span>
+      </div>
+      <div class="formula">
+        <code>T<sub>периода</sub> = ((ARR + 1) · (PSC + 1)) / f<sub>TIM</sub></code>
+        <span>Период ШИМ. Обратная величина от f<sub>PWM</sub>.</span>
+      </div>
+      <div class="formula">
+        <code>Res<sub>шагов</sub> = ARR + 1</code>
+        <span>Число возможных значений коэффициента заполнения (шагов ШИМ).</span>
+      </div>
+      <div class="formula">
+        <code>Res<sub>бит</sub> = log<sub>2</sub>(ARR + 1)</code>
+        <span>Разрешение в битах. ARR = 999 → 1000 шагов → ≈ 9.97 бит.</span>
+      </div>
+      <div class="formula">
+        <code>f<sub>UEV</sub> = f<sub>TIM</sub> / ((PSC + 1) · (ARR + 1) · (RCR + 1))</code>
+        <span>Частота события обновления. RCR есть только у продвинутых таймеров (TIM1, TIM8); для остальных RCR = 0.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- РЕЖИМЫ РАБОТЫ -->
+  <section class="card">
+    <h2>Режимы работы таймера</h2>
+    <p class="hint">ШИМ — лишь один из режимов. Ниже — подробное описание с мини-графиками формы сигнала.</p>
+    <div class="mode-grid">
+      <div class="mode-item">
+        <b>PWM mode 1</b>
+        <span>При счёте вверх: OCxREF = 1, пока CNT &lt; CCRx. При счёте вниз: OCxREF = 1, пока CNT &gt; CCRx.</span>
+        <canvas class="mini-wave" data-mode="pwm1"></canvas>
+      </div>
+      <div class="mode-item">
+        <b>PWM mode 2</b>
+        <span>Инверсный режим: OCxREF = 0, пока CNT &lt; CCRx (вверх), и 1 после пересечения порога.</span>
+        <canvas class="mini-wave" data-mode="pwm2"></canvas>
+      </div>
+      <div class="mode-item">
+        <b>Center-aligned</b>
+        <span>Счёт вверх-вниз. Частота ШИМ = f<sub>TIM</sub> / (2 · (PSC + 1) · (ARR + 1)). Меньше шумов при нескольких каналах.</span>
+        <canvas class="mini-wave" data-mode="center"></canvas>
+      </div>
+      <div class="mode-item">
+        <b>Output compare</b>
+        <span>При совпадении CNT и CCRx выход переключается (set / reset / toggle). Используется для точных задержек и одиночных импульсов.</span>
+      </div>
+      <div class="mode-item">
+        <b>Input capture</b>
+        <span>По фронту сигнала на входе сохраняется значение CNT. Позволяет измерять частоту и длительность внешних импульсов.</span>
+      </div>
+      <div class="mode-item">
+        <b>One-pulse mode</b>
+        <span>После совпадения с CCRx счётчик останавливается — генерируется ровно один импульс заданной длительности.</span>
+      </div>
+      <div class="mode-item">
+        <b>Encoder mode</b>
+        <span>Счётчик считает импульсы квадратурного энкодера (A/B). TIMx_ARR задаёт диапазон счёта.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ПРЕДЗАГРУЗКА И ГЛИТЧИ -->
+  <section class="card">
+    <h2>Предзагрузка регистров и глитчи</h2>
+    <p class="hint">Управляет тем, когда новые ARR или CCRx вступают в силу — сразу или по событию обновления.</p>
+    <div class="mode-grid">
+      <div class="mode-item">
+        <b>ARPE = 0 (без предзагрузки ARR)</b>
+        <span>Запись в ARR сразу меняет период. Посреди периода это может дать «рваный» цикл или пропуск импульса.</span>
+      </div>
+      <div class="mode-item">
+        <b>ARPE = 1 (предзагрузка ARR)</b>
+        <span>Новое значение ARR попадает в теневой регистр и применяется только по UEV. Период меняется без глитчей.</span>
+      </div>
+      <div class="mode-item">
+        <b>OCxPE = 0 (без предзагрузки CCRx)</b>
+        <span>Запись в CCRx сразу меняет коэффициент заполнения. Если новое значение меньше текущего CNT, возможен «runt pulse».</span>
+      </div>
+      <div class="mode-item">
+        <b>OCxPE = 1 (предзагрузка CCRx)</b>
+        <span>Новое CCRx применяется по UEV. Коэффициент заполнения меняется ровно на границе периода, без глитчей.</span>
+      </div>
+    </div>
+    <p class="info-note">
+      <b style="color:#e6edf6">Что такое глитч?</b> Глитч (glitch) — это короткий паразитный импульс, возникающий, когда регистр ARR или CCR изменяется без предзагрузки. Например, если новое значение CCR меньше текущего CNT, выход может сброситься раньше времени, что приведёт к «рваному» импульсу. Включение предзагрузки (ARPE / OCxPE) гарантирует, что новые значения вступят в силу только на границе периода (по событию UEV), и форма сигнала не исказится.
+    </p>
+  </section>
+
+  <!-- СОБЫТИЯ -->
+  <section class="card">
+    <h2>События таймера</h2>
+    <p class="hint">Какие события возникают во время работы ШИМ, когда они происходят и что делают.</p>
+    <div style="overflow-x:auto">
+      <table class="event-table" id="eventTable">
+        <thead>
+          <tr><th>Событие</th><th>Когда возникает</th><th>Что делает</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- РЕГИСТРЫ -->
+  <section class="card">
+    <h2>Регистры выбранного таймера</h2>
+    <p class="hint">Панель показывает ключевые регистры и их назначение. Набор зависит от типа таймера (advanced / general / basic).</p>
+    <div style="overflow-x:auto">
+      <table class="reg-table" id="regTable">
+        <thead>
+          <tr><th>Регистр</th><th>Назначение</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Учебная демонстрация · STM32 таймеры и ШИМ
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= Справочник таймеров ================= */
+  const TIMERS = {
+    F1: {
+      TIM1: { bits: 16, type: 'advanced', rcr: true, channels: 4, complementary: true },
+      TIM2: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM3: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM4: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM5: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM6: { bits: 16, type: 'basic', rcr: false, channels: 0, complementary: false },
+      TIM7: { bits: 16, type: 'basic', rcr: false, channels: 0, complementary: false },
+      TIM8: { bits: 16, type: 'advanced', rcr: true, channels: 4, complementary: true },
+    },
+    F4: {
+      TIM1: { bits: 16, type: 'advanced', rcr: true, channels: 4, complementary: true },
+      TIM2: { bits: 32, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM3: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM4: { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM5: { bits: 32, type: 'general', rcr: false, channels: 4, complementary: false },
+      TIM8: { bits: 16, type: 'advanced', rcr: true, channels: 4, complementary: true },
+      TIM9: { bits: 16, type: 'general', rcr: false, channels: 2, complementary: false },
+      TIM10: { bits: 16, type: 'general', rcr: false, channels: 1, complementary: false },
+      TIM11: { bits: 16, type: 'general', rcr: false, channels: 1, complementary: false },
+      TIM12: { bits: 16, type: 'general', rcr: false, channels: 2, complementary: false },
+      TIM13: { bits: 16, type: 'general', rcr: false, channels: 1, complementary: false },
+      TIM14: { bits: 16, type: 'general', rcr: false, channels: 1, complementary: false },
+    }
+  };
+
+  /* ================= Состояние ================= */
+  const state = {
+    series: 'F4',
+    timer: 'TIM2',
+    ftim: 84000000,
+    psc: 0,
+    arr: 999,
+    ccr: 500,
+    pwmMode: 1,
+    countDir: 'up'
+  };
+
+  const revState = { fpwm: 1000, D: 50 };
+
+  const els = {
+    seriesSel: document.getElementById('seriesSel'),
+    timerSel: document.getElementById('timerSel'),
+    timerBits: document.getElementById('timerBits'),
+    ftimNum: document.getElementById('ftimNum'),
+    ftimRange: document.getElementById('ftimRange'),
+    pscNum: document.getElementById('pscNum'),
+    pscRange: document.getElementById('pscRange'),
+    arrNum: document.getElementById('arrNum'),
+    arrRange: document.getElementById('arrRange'),
+    ccrNum: document.getElementById('ccrNum'),
+    ccrRange: document.getElementById('ccrRange'),
+    pwmMode: document.getElementById('pwmMode'),
+    countDir: document.getElementById('countDir'),
+    errorBox: document.getElementById('errorBox'),
+    regTableBody: document.querySelector('#regTable tbody'),
+    eventTableBody: document.querySelector('#eventTable tbody'),
+    revFpwmNum: document.getElementById('revFpwmNum'),
+    revFpwmRange: document.getElementById('revFpwmRange'),
+    revDNum: document.getElementById('revDNum'),
+    revDRange: document.getElementById('revDRange'),
+    revApply: document.getElementById('revApply'),
+    revError: document.getElementById('revError'),
+    revPsc: document.getElementById('revPsc'),
+    revArr: document.getElementById('revArr'),
+    revCcr: document.getElementById('revCcr'),
+    revFpwmActual: document.getElementById('revFpwmActual'),
+    revErr: document.getElementById('revErr'),
+    revRes: document.getElementById('revRes'),
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const roundP = v => Math.round(v);
+
+  /* ================= Форматирование ================= */
+  function fmtTime(s) {
+    if (s >= 1)      return s.toFixed(3) + ' с';
+    if (s >= 1e-3)   return (s * 1e3).toFixed(3) + ' мс';
+    if (s >= 1e-6)   return (s * 1e6).toFixed(2) + ' мкс';
+    return (s * 1e9).toFixed(1) + ' нс';
+  }
+  function fmtFreq(hz) {
+    if (hz >= 1e6)   return (hz / 1e6).toFixed(2) + ' МГц';
+    if (hz >= 1e3)   return (hz / 1e3).toFixed(3) + ' кГц';
+    if (hz >= 1)     return hz.toFixed(2) + ' Гц';
+    return (hz * 1e3).toFixed(2) + ' мГц';
+  }
+  function fmtNum(v) {
+    return v >= 1000 ? v.toFixed(0) : v.toFixed(2);
+  }
+
+  /* ================= Информация о таймере ================= */
+  function getTimerInfo() {
+    const t = TIMERS[state.series] && TIMERS[state.series][state.timer];
+    return t || { bits: 16, type: 'general', rcr: false, channels: 4, complementary: false };
+  }
+  function maxARR() {
+    return getTimerInfo().bits === 32 ? 4294967295 : 65535;
+  }
+
+  /* ================= Валидация прямого расчёта ================= */
+  function validate() {
+    const errors = [];
+    const maxA = maxARR();
+    if (!isFinite(state.ftim) || state.ftim < 100000 || state.ftim > 200000000) {
+      errors.push('f_TIM должна быть в пределах 100 кГц … 200 МГц.');
+    }
+    if (!isFinite(state.psc) || state.psc < 0 || state.psc > 65535) {
+      errors.push('PSC должен быть в пределах 0 … 65535.');
+    }
+    if (!isFinite(state.arr) || state.arr < 1 || state.arr > maxA) {
+      errors.push(`ARR должен быть в пределах 1 … ${maxA} (${getTimerInfo().bits} бит).`);
+    }
+    if (!isFinite(state.ccr) || state.ccr < 0 || state.ccr > state.arr + 1) {
+      errors.push('CCR1 должен быть в пределах 0 … ARR + 1.');
+    }
+    return errors;
+  }
+
+  function showErrors(errors) {
+    const box = els.errorBox;
+    if (errors.length === 0) {
+      box.classList.remove('show');
+      box.textContent = '';
+    } else {
+      box.classList.add('show');
+      box.innerHTML = errors.map(e => '• ' + e).join('<br>');
+    }
+  }
+
+  /* ================= Прямой расчёт ================= */
+  function updateResults() {
+    const errors = validate();
+    showErrors(errors);
+
+    const ftim = state.ftim;
+    const psc  = state.psc;
+    const arr  = state.arr;
+    const ccr  = Math.min(state.ccr, arr + 1);
+
+    let fpwm;
+    if (state.countDir === 'center') {
+      fpwm = ftim / (2 * (psc + 1) * (arr + 1));
+    } else {
+      fpwm = ftim / ((psc + 1) * (arr + 1));
+    }
+
+    const T    = 1 / fpwm;
+    const duty = ccr / (arr + 1) * 100;
+    const ton  = (ccr * (psc + 1)) / ftim;
+    const resSteps = arr + 1;
+    const resBits  = Math.log2(arr + 1);
+    const uev = ftim / ((psc + 1) * (arr + 1));
+
+    document.getElementById('rFpwm').textContent = fmtFreq(fpwm);
+    document.getElementById('rPeriod').textContent = fmtTime(T);
+    document.getElementById('rTon').textContent = fmtTime(ton);
+    document.getElementById('rDuty').textContent = duty.toFixed(2) + ' %';
+    document.getElementById('rResSteps').textContent = resSteps;
+    document.getElementById('rResBits').textContent = resBits.toFixed(2) + ' бит';
+    document.getElementById('rUev').textContent = fmtFreq(uev);
+  }
+
+  /* ================= Обратный расчёт ================= */
+  function reverseCalc() {
+    const ftim = state.ftim;
+    const target = revState.fpwm;
+    const D = revState.D;
+    const info = getTimerInfo();
+    const maxA = info.bits === 32 ? 4294967295 : 65535;
+
+    if (!isFinite(revState.fpwm)) {
+      return { valid: false, msg: 'Введите число для желаемой f_PWM.' };
+    }
+    if (revState.fpwm <= 0) {
+      return { valid: false, msg: 'Желаемая f_PWM должна быть больше 0 Гц.' };
+    }
+    if (!isFinite(revState.D)) {
+      return { valid: false, msg: 'Введите число для желаемого коэффициента заполнения D.' };
+    }
+    if (revState.D < 0 || revState.D > 100) {
+      return { valid: false, msg: 'Коэффициент заполнения D должен быть в диапазоне 0 … 100 %.' };
+    }
+    if (target > ftim / 2) {
+      return { valid: false, msg: `f_PWM не может превышать f_TIM / 2 = ${(ftim / 2).toFixed(0)} Гц (минимальный период — 2 тика).` };
+    }
+
+    const divider = ftim / target;
+    const psc_min = Math.max(0, Math.ceil(divider / (maxA + 1)) - 1);
+    const psc_max = Math.min(65535, Math.floor(divider / 2) - 1);
+
+    if (psc_min > 65535) {
+      const minF = ftim / (65536 * (maxA + 1));
+      return { valid: false, msg: `f_PWM слишком низкая: минимально достижимая ≈ ${minF.toFixed(3)} Гц.` };
+    }
+    if (psc_min > psc_max) {
+      return { valid: false, msg: 'Не удалось подобрать параметры: комбинация f_PWM и f_TIM несовместима.' };
+    }
+
+    let best = null;
+    const EPS = 1e-12;
+    const MAX_ITER = 100000;
+    let iterations = 0;
+
+    for (let psc = psc_min; psc <= psc_max; psc++) {
+      iterations++;
+      if (iterations > MAX_ITER) break;
+      const arr_plus1 = divider / (psc + 1);
+      if (arr_plus1 < 2) break;
+      if (arr_plus1 > maxA + 1) continue;
+      const arr = Math.round(arr_plus1) - 1;
+      if (arr < 1 || arr > maxA) continue;
+      const fpwm_actual = ftim / ((psc + 1) * (arr + 1));
+      const error = Math.abs(fpwm_actual - target) / target;
+
+      if (!best
+          || error < best.error - EPS
+          || (Math.abs(error - best.error) < EPS && arr > best.arr)) {
+        best = { psc, arr, fpwm_actual, error };
+      }
+      if (error < EPS) break;
+    }
+
+    if (!best) {
+      return { valid: false, msg: 'Не удалось подобрать параметры: попробуйте другую частоту или таймер.' };
+    }
+
+    const ccr1Raw = Math.round((D / 100) * (best.arr + 1));
+    const ccr1 = clamp(ccr1Raw, 0, best.arr + 1);
+    const resolution = Math.log2(best.arr + 1);
+
+    return {
+      valid: true,
+      psc: best.psc,
+      arr: best.arr,
+      ccr1,
+      fpwm_actual: best.fpwm_actual,
+      error: best.error * 100,
+      resolution
+    };
+  }
+
+  function updateReverseUI() {
+    const res = reverseCalc();
+    if (!res.valid) {
+      els.revError.innerHTML = '• ' + res.msg;
+      els.revError.classList.add('show');
+      els.revPsc.textContent = '—';
+      els.revArr.textContent = '—';
+      els.revCcr.textContent = '—';
+      els.revFpwmActual.textContent = '—';
+      els.revErr.textContent = '—';
+      els.revRes.textContent = '—';
+      els.revApply.disabled = true;
+      return;
+    }
+    els.revError.classList.remove('show');
+    els.revError.textContent = '';
+    els.revPsc.textContent = res.psc;
+    els.revArr.textContent = res.arr;
+    els.revCcr.textContent = res.ccr1;
+    els.revFpwmActual.textContent = fmtFreq(res.fpwm_actual);
+    els.revErr.textContent = res.error < 0.0001 ? 'точно' : res.error.toFixed(4) + ' %';
+    els.revRes.textContent = res.resolution.toFixed(2) + ' бит';
+    els.revApply.disabled = false;
+  }
+
+  /* ================= Заполнение списка таймеров ================= */
+  function populateTimers() {
+    const sel = els.timerSel;
+    sel.innerHTML = '';
+    const list = Object.keys(TIMERS[state.series]);
+    list.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+    if (!list.includes(state.timer)) state.timer = list[0];
+    sel.value = state.timer;
+    updateTimerInfo();
+  }
+
+  function updateTimerInfo() {
+    const info = getTimerInfo();
+    els.timerBits.textContent = info.bits + ' бит'
+      + (info.type === 'advanced' ? ' · advanced'
+      : info.type === 'basic' ? ' · basic' : ' · general');
+    const maxA = maxARR();
+    els.arrNum.max = maxA;
+    els.arrRange.max = Math.min(maxA, 65535);
+    els.ccrNum.max = maxA + 1;
+    els.ccrRange.max = Math.min(maxA + 1, 65535);
+    if (state.arr > maxA) { state.arr = maxA; els.arrNum.value = maxA; els.arrRange.value = Math.min(maxA, 65535); }
+    if (state.ccr > state.arr + 1) { state.ccr = state.arr + 1; els.ccrNum.value = state.ccr; els.ccrRange.value = Math.min(state.ccr, 65535); }
+    renderRegisters();
+    renderEvents();
+  }
+
+  function renderRegisters() {
+    const info = getTimerInfo();
+    const rows = [
+      ['CR1', 'CEN — включение счётчика; DIR — направление; CMS — режим центрального счёта; ARPE — предзагрузка ARR.'],
+      ['CR2', 'MMS — выбор события для TRGO; CCDS — DMA-запрос по сравнению.'],
+      ['SMCR', 'SMS — режим подчинённого таймера; TS — источник триггера; ETF — фильтр внешнего триггера.'],
+      ['CCMR1 / CCMR2', 'OCxM — режим сравнения (PWM1/PWM2); OCxPE — предзагрузка CCRx; CCxS — выбор входа/выхода.'],
+      ['CCER', 'CCxE — включение канала; CCxP — полярность; CCxNE — комплементарный выход.'],
+      ['CNT', 'Текущее значение счётчика.'],
+      ['PSC', 'Предделитель: f<sub>CNT</sub> = f<sub>TIM</sub> / (PSC + 1).'],
+      ['ARR', 'Автоперезагрузка: период счёта. Разрядность — ' + info.bits + ' бит.'],
+      ['CCR1 … CCR4', 'Регистры сравнения: задают коэффициент заполнения / момент переключения.'],
+    ];
+    if (info.rcr) rows.push(['RCR', 'Счётчик повторений: событие обновления происходит раз в (RCR + 1) циклов.']);
+    if (info.complementary) rows.push(['BDTR', 'MOE — главный выход; DTG — мёртвое время; BKE — включение торможения.']);
+    els.regTableBody.innerHTML = rows.map(([reg, desc]) =>
+      `<tr><td><code>${reg}</code></td><td>${desc}</td></tr>`
+    ).join('');
+  }
+
+  function renderEvents() {
+    const info = getTimerInfo();
+    const rows = [];
+
+    rows.push([
+      'UEV — Update Event',
+      'Счётчик достигает ARR (вверх) или 0 (вниз). Граница периода.',
+      'Обновляет теневые регистры (ARR, CCRx при предзагрузке). Генерирует UIE и UDE (DMA). Частота = f<sub>PWM</sub>.'
+    ]);
+
+    if (info.channels > 0) {
+      rows.push([
+        'CCx — Capture/Compare',
+        'CNT == CCRx. В PWM1 (вверх): конец импульса. В PWM2 (вверх): начало импульса.',
+        'Флаг CCxIF, прерывание CCxIE, DMA CCxDE. Точка переключения OCxREF.'
+      ]);
+      rows.push([
+        'OCxREF — Reference Signal',
+        'Меняется при CNT == CCRx согласно битам OCxM.',
+        'Внутренний сигнал. Проходит через полярность (CCxP) и dead-time → на выход OCx.'
+      ]);
+      rows.push([
+        'OCx — Output Compare',
+        'После OCxREF, полярности и dead-time.',
+        'Реальный выход на пине. Используется для ШИМ.'
+      ]);
+    }
+
+    if (info.type === 'advanced') {
+      rows.push([
+        'Break',
+        'Сигнал на BRK или системная ошибка (LVD, CSS).',
+        'Аварийно отключает выходы (MOE = 0). Генерирует BIE.'
+      ]);
+      rows.push([
+        'COM — Commutation',
+        'Программно (COMG) или по ETRF.',
+        'Переключение активных каналов для 3-фазного инвертора.'
+      ]);
+    }
+
+    if (info.channels > 0) {
+      rows.push([
+        'TRGO — Trigger Output',
+        'Выбирается битами MMS в CR2: Reset (UEV), Enable (CEN), Update (UEV), Compare Pulse (CC1IF), OCxREF.',
+        'Выход для запуска ADC, DAC, других таймеров.'
+      ]);
+      rows.push([
+        'TIx — Input Capture',
+        'Фронт на входе TIx.',
+        'Сохраняет CNT в CCRx. Генерирует CCxIE.'
+      ]);
+    }
+
+    els.eventTableBody.innerHTML = rows.map(([ev, when, what]) =>
+      `<tr><td><code>${ev}</code></td><td>${when}</td><td>${what}</td></tr>`
+    ).join('');
+  }
+
+  /* ================= Логарифмическое отображение ================= */
+  const FTIM_MIN = 100000, FTIM_MAX = 200000000;
+  const REV_FMIN = 1, REV_FMAX = 1000000;
+
+  function logMap(t, min, max) {
+    return Math.pow(10, Math.log10(min) + (t / 1000) * (Math.log10(max) - Math.log10(min)));
+  }
+  function logInv(val, min, max) {
+    const v = clamp(val, min, max);
+    return (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min)) * 1000;
+  }
+
+  /* ================= Привязка: серия/таймер ================= */
+  els.seriesSel.addEventListener('change', () => {
+    state.series = els.seriesSel.value;
+    populateTimers();
+    updateResults();
+    updateReverseUI();
+  });
+  els.timerSel.addEventListener('change', () => {
+    state.timer = els.timerSel.value;
+    updateTimerInfo();
+    updateResults();
+    updateReverseUI();
+  });
+
+  /* ================= Привязка: f_TIM ================= */
+  els.ftimRange.addEventListener('input', () => {
+    state.ftim = roundP(logMap(+els.ftimRange.value, FTIM_MIN, FTIM_MAX));
+    els.ftimNum.value = state.ftim;
+    updateResults();
+    updateReverseUI();
+  });
+  els.ftimNum.addEventListener('input', () => {
+    const v = parseFloat(els.ftimNum.value);
+    if (!isFinite(v)) return;
+    state.ftim = clamp(v, FTIM_MIN, FTIM_MAX);
+    els.ftimRange.value = logInv(state.ftim, FTIM_MIN, FTIM_MAX);
+    updateResults();
+    updateReverseUI();
+  });
+
+  document.querySelectorAll('.preset-btn[data-ftim]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ftim = +btn.dataset.ftim;
+      els.ftimNum.value = state.ftim;
+      els.ftimRange.value = logInv(state.ftim, FTIM_MIN, FTIM_MAX);
+      updateResults();
+      updateReverseUI();
+    });
+  });
+
+  /* ================= Привязка: PSC ================= */
+  els.pscRange.addEventListener('input', () => {
+    state.psc = +els.pscRange.value;
+    els.pscNum.value = state.psc;
+    updateResults();
+  });
+  els.pscNum.addEventListener('input', () => {
+    const v = parseInt(els.pscNum.value, 10);
+    if (!isFinite(v)) return;
+    state.psc = clamp(v, 0, 65535);
+    els.pscRange.value = state.psc;
+    updateResults();
+  });
+
+  /* ================= Привязка: ARR ================= */
+  els.arrRange.addEventListener('input', () => {
+    state.arr = +els.arrRange.value;
+    els.arrNum.value = state.arr;
+    updateResults();
+  });
+  els.arrNum.addEventListener('input', () => {
+    const v = parseInt(els.arrNum.value, 10);
+    if (!isFinite(v)) return;
+    state.arr = clamp(v, 1, maxARR());
+    els.arrRange.value = Math.min(state.arr, 65535);
+    updateResults();
+  });
+
+  /* ================= Привязка: CCR1 ================= */
+  els.ccrRange.addEventListener('input', () => {
+    state.ccr = +els.ccrRange.value;
+    els.ccrNum.value = state.ccr;
+    updateResults();
+  });
+  els.ccrNum.addEventListener('input', () => {
+    const v = parseInt(els.ccrNum.value, 10);
+    if (!isFinite(v)) return;
+    state.ccr = clamp(v, 0, state.arr + 1);
+    els.ccrRange.value = Math.min(state.ccr, 65535);
+    updateResults();
+  });
+
+  els.pwmMode.addEventListener('change', () => { state.pwmMode = +els.pwmMode.value; });
+  els.countDir.addEventListener('change', () => { state.countDir = els.countDir.value; updateResults(); });
+
+  /* ================= Привязка: обратный расчёт ================= */
+  els.revFpwmNum.addEventListener('input', () => {
+    const raw = els.revFpwmNum.value.trim();
+    if (raw === '' || raw === '-') {
+      revState.fpwm = NaN;
+      updateReverseUI();
+      return;
+    }
+    const v = parseFloat(raw);
+    if (!isFinite(v)) {
+      revState.fpwm = NaN;
+      updateReverseUI();
+      return;
+    }
+    revState.fpwm = v;
+    if (v > 0) els.revFpwmRange.value = logInv(v, REV_FMIN, REV_FMAX);
+    updateReverseUI();
+  });
+  els.revFpwmRange.addEventListener('input', () => {
+    const v = logMap(+els.revFpwmRange.value, REV_FMIN, REV_FMAX);
+    revState.fpwm = Math.round(v * 100) / 100;
+    els.revFpwmNum.value = revState.fpwm;
+    updateReverseUI();
+  });
+  els.revDNum.addEventListener('input', () => {
+    const raw = els.revDNum.value.trim();
+    if (raw === '' || raw === '-') {
+      revState.D = NaN;
+      updateReverseUI();
+      return;
+    }
+    const v = parseFloat(raw);
+    if (!isFinite(v)) {
+      revState.D = NaN;
+      updateReverseUI();
+      return;
+    }
+    revState.D = v;
+    if (v >= 0 && v <= 100) els.revDRange.value = v;
+    updateReverseUI();
+  });
+  els.revDRange.addEventListener('input', () => {
+    revState.D = +els.revDRange.value;
+    els.revDNum.value = revState.D;
+    updateReverseUI();
+  });
+
+  els.revApply.addEventListener('click', () => {
+    const res = reverseCalc();
+    if (!res.valid) return;
+    state.psc = res.psc;
+    state.arr = res.arr;
+    state.ccr = res.ccr1;
+    els.pscNum.value = state.psc;
+    els.pscRange.value = state.psc;
+    els.arrNum.value = state.arr;
+    els.arrRange.value = Math.min(state.arr, 65535);
+    els.ccrNum.value = state.ccr;
+    els.ccrRange.value = Math.min(state.ccr, 65535);
+    updateResults();
+  });
+
+  /* ================= Канвас ================= */
+  const canvas = document.getElementById('wave');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, lastT = performance.now(), beam = 0;
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    canvas.width = Math.max(1, Math.round(W * dpr));
+    canvas.height = Math.max(1, Math.round(H * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener('resize', resize);
+  resize();
+
+  function draw(t, dt) {
+    if (W <= 0 || H <= 0) return;
+    ctx.clearRect(0, 0, W, H);
+
+    const arr = state.arr;
+    const ccr = Math.min(state.ccr, arr + 1);
+    const duty = ccr / (arr + 1);
+    const periodPx = W / 4;
+    const offset = (t * periodPx * 0.45) % periodPx;
+    const highY = 60, lowY = Math.min(180, H - 110);
+    const ccrY = lowY - (lowY - highY) * (ccr / (arr + 1));
+    const arrY = highY;
+
+    ctx.setLineDash([4, 7]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.beginPath(); ctx.moveTo(0, highY); ctx.lineTo(W, highY); ctx.moveTo(0, lowY); ctx.lineTo(W, lowY); ctx.stroke(); ctx.setLineDash([]);
+
+    ctx.strokeStyle = 'rgba(245,158,11,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(0, arrY); ctx.lineTo(W, arrY); ctx.stroke(); ctx.setLineDash([]);
+
+    ctx.strokeStyle = 'rgba(34,211,238,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(0, ccrY); ctx.lineTo(W, ccrY); ctx.stroke(); ctx.setLineDash([]);
+
+    ctx.strokeStyle = 'rgba(255,255,255,.045)';
+    const startX = ((-offset) % periodPx + periodPx) % periodPx;
+    ctx.beginPath();
+    for (let x = startX; x < W; x += periodPx) { ctx.moveTo(x, highY - 14); ctx.lineTo(x, lowY + 14); }
+    ctx.stroke();
+
+    const maxX = Math.ceil(W);
+    const pts = new Array(maxX + 1);
+    for (let x = 0; x <= maxX; x++) {
+      const pos = (((x - offset) % periodPx) + periodPx) % periodPx / periodPx;
+      let high;
+      if (state.countDir === 'center') {
+        const tri = pos < 0.5 ? pos * 2 : (1 - pos) * 2;
+        high = tri < duty;
+      } else if (state.pwmMode === 1) {
+        high = pos < duty;
+      } else {
+        high = pos >= duty;
+      }
+      pts[x] = high;
+    }
+
+    ctx.beginPath(); ctx.moveTo(0, lowY);
+    for (let x = 0; x <= maxX; x++) ctx.lineTo(x, pts[x] ? highY : lowY);
+    ctx.lineTo(W, lowY); ctx.closePath();
+    const fillGrad = ctx.createLinearGradient(0, highY, 0, lowY);
+    fillGrad.addColorStop(0, 'rgba(255,59,59,.28)'); fillGrad.addColorStop(1, 'rgba(255,59,59,.02)');
+    ctx.fillStyle = fillGrad; ctx.fill();
+
+    ctx.beginPath(); ctx.moveTo(0, pts[0] ? highY : lowY);
+    for (let x = 1; x <= maxX; x++) ctx.lineTo(x, pts[x] ? highY : lowY);
+    ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 2; ctx.lineJoin = 'miter';
+    ctx.shadowColor = 'rgba(255,59,59,.75)'; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+
+    const curHigh = pts[pts.length - 1];
+    beam += ((curHigh ? 1 : 0) - beam) * (1 - Math.exp(-dt / 0.08));
+    ctx.beginPath(); ctx.moveTo(W - 1, highY - 14); ctx.lineTo(W - 1, lowY + 14);
+    ctx.strokeStyle = curHigh ? 'rgba(255,90,90,.85)' : 'rgba(120,140,170,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(W - 1, curHigh ? highY : lowY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = curHigh ? '#ff5555' : '#5b6b82';
+    ctx.shadowColor = curHigh ? '#ff2b2b' : 'transparent'; ctx.shadowBlur = curHigh ? 14 : 0; ctx.fill(); ctx.shadowBlur = 0;
+
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ff8a8a'; ctx.fillText('— OCx (PWM)', 14, 14);
+    ctx.fillStyle = '#5ee7f5'; ctx.fillText('– – CCR1 = ' + ccr, 14, 29);
+    ctx.fillStyle = '#fbbf24'; ctx.fillText('– – ARR = ' + arr, 14, 44);
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(230,237,246,.92)';
+    ctx.fillText('D = ' + (duty * 100).toFixed(1) + '%', W - 14, 14); ctx.textAlign = 'left';
+
+    const ledX = 60, ledY = H - 36, ledR = 9;
+    ctx.beginPath(); ctx.arc(ledX, ledY, ledR, 0, Math.PI * 2);
+    ctx.fillStyle = beam > 0.25 ? '#ff6b6b' : '#2a3446'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1.5; ctx.stroke();
+    if (beam > 0.02) {
+      ctx.save(); ctx.globalAlpha = beam * 0.9; ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 22;
+      ctx.beginPath(); ctx.arc(ledX, ledY, ledR, 0, Math.PI * 2); ctx.fillStyle = '#ff8a8a'; ctx.fill(); ctx.restore();
+    }
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = 'rgba(139,155,180,.8)'; ctx.textBaseline = 'middle';
+    ctx.fillText('OCx', ledX + 18, ledY);
+  }
+
+  function frame(now) {
+    const dt = Math.min((now - lastT) / 1000, 0.1);
+    lastT = now; draw(now / 1000, dt); requestAnimationFrame(frame);
+  }
+
+  /* ================= Мини-графики режимов ================= */
+  function drawMiniWaves() {
+    document.querySelectorAll('.mini-wave').forEach(cv => {
+      const mode = cv.dataset.mode;
+      const dpr = window.devicePixelRatio || 1;
+      const W2 = cv.clientWidth, H2 = 70;
+      cv.width = W2 * dpr; cv.height = H2 * dpr;
+      const c = cv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, W2, H2);
+      const highY = 15, lowY = H2 - 15;
+      const period = W2 / 2;
+      const duty = 0.5;
+
+      c.beginPath();
+      for (let x = 0; x < W2; x++) {
+        const pos = (x % period) / period;
+        let high;
+        if (mode === 'pwm1') high = pos < duty;
+        else if (mode === 'pwm2') high = pos >= duty;
+        else {
+          const tri = pos < 0.5 ? pos * 2 : (1 - pos) * 2;
+          high = tri < duty;
+        }
+        if (x === 0) c.moveTo(x, high ? highY : lowY);
+        else c.lineTo(x, high ? highY : lowY);
+      }
+      c.strokeStyle = '#ff4d4d';
+      c.lineWidth = 1.8;
+      c.stroke();
+
+      c.font = '600 9px system-ui';
+      c.fillStyle = 'rgba(139,155,180,.7)';
+      c.textBaseline = 'top';
+      c.fillText(mode === 'pwm1' ? 'PWM1' : mode === 'pwm2' ? 'PWM2' : 'center', 4, 2);
+    });
+  }
+
+  /* ================= Инициализация ================= */
+  els.seriesSel.value = state.series;
+  populateTimers();
+  els.ftimRange.value = logInv(state.ftim, FTIM_MIN, FTIM_MAX);
+  els.pscRange.value = state.psc;
+  els.arrRange.value = Math.min(state.arr, 65535);
+  els.ccrRange.value = Math.min(state.ccr, 65535);
+
+  els.revFpwmNum.value = revState.fpwm;
+  els.revFpwmRange.value = logInv(revState.fpwm, REV_FMIN, REV_FMAX);
+  els.revDNum.value = revState.D;
+  els.revDRange.value = revState.D;
+
+  updateTimerInfo();
+  updateResults();
+  updateReverseUI();
+  drawMiniWaves();
+  requestAnimationFrame(frame);
+  window.addEventListener('resize', drawMiniWaves);
+})();
+</script>
+</body>
+</html>
